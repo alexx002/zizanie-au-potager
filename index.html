@@ -35,6 +35,8 @@ header button{padding:6px 12px;font-size:15px}
 .spot{text-align:center;font-size:14px;font-weight:800;color:#fff;text-shadow:0 1px 3px #1c3a12,0 0 6px #1c3a12}
 .spot svg{display:block;margin:0 auto 4px}
 #deck{background:none;box-shadow:none;padding:0;border-radius:10px}
+#deck.hint{animation:hint 1s ease-in-out infinite alternate}#deck.hint svg{outline:4px solid var(--sun);outline-offset:2px;border-radius:9px}
+@keyframes hint{to{transform:translateY(-6px)}}
 #now svg{width:58px;height:58px;background:var(--paper);border-radius:50%;padding:7px;box-shadow:0 3px 0 #0003}
 </style>
 <svg id="sky" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -96,10 +98,20 @@ const SP={
 limace:['Limace',`<path d="M3 34q4-7 13-8 4-14 13-13 8 2 6 11-1 10-9 10Z" fill="#d9a066"/><path d="M29 14l-3-8M33 15l4-7" stroke="#d9a066" stroke-width="2.500" stroke-linecap="round"/><circle cx="26" cy="6" r="2.200" fill="#3a1d17"/><circle cx="37" cy="8" r="2.200" fill="#3a1d17"/><path d="M28 24q3 2 5-1" stroke="#3a1d17" stroke-width="1.800" fill="none"/>`,'Le joueur suivant passe son tour.'],
 vent:['Girouette',`<path d="M20 14v25M12 39h16" stroke="#3a1d17" stroke-width="3" stroke-linecap="round"/><path d="M2 21h28v-6l8 8-8 8v-6H2Z" fill="#c9452f"/><path d="M12 16q0-9 7-9l1-4 2 4 4 1-4 2q0 7-10 6Z" fill="#3a1d17"/>`,'Le sens du jeu s’inverse. À deux, tu rejoues.'],
 pluie:['Averse',`<path d="M9 23q-8-1-6-8 2-5 8-4 3-9 12-7 7 2 7 8 8 0 8 6-1 5-7 5Z" fill="#6f8fae"/><path d="M11 28l-3 8M21 28l-3 9M31 28l-3 8" stroke="#2374b8" stroke-width="3.500" stroke-linecap="round"/>`,'Le suivant pioche 2 cartes, sauf s’il répond par une autre averse : +2 pour celui d’après.'],
-epou:['Épouvantail',`<path d="M20 20v19M5 24h30" stroke="#8a5a2b" stroke-width="3.500" stroke-linecap="round"/><path d="M11 22h18l3 12H8Z" fill="#c9452f"/><circle cx="20" cy="14" r="8" fill="#f1cf82"/><path d="M8 9h24L26 7 24 0h-8l-2 7Z" fill="#7a4a1f"/><circle cx="17" cy="14" r="1.500" fill="#3a1d17"/><circle cx="23" cy="14" r="1.500" fill="#3a1d17"/><path d="M16 18h8" stroke="#3a1d17" stroke-width="1.500"/>`,'Se pose sur tout. Tu choisis le légume.'],
-taupe:['Taupe',`<path d="M2 38q4-12 18-12t18 12Z" fill="#7a4a30"/><path d="M8 33Q7 10 20 10t12 23Z" fill="#4a4358"/><ellipse cx="20" cy="21" rx="5" ry="4" fill="#f29cab"/><path d="M12 16h5M23 16h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M7 34l3-6 3 6 3-5M33 34l-3-6-3 6-3-5" stroke="#f29cab" stroke-width="3" fill="none" stroke-linecap="round"/>`,'Se pose sur tout. Une de tes cartes, au hasard, file chez l’adversaire qui en a le moins.']};
+epou:['Épouvantail',`<path d="M20 20v19M5 24h30" stroke="#8a5a2b" stroke-width="3.500" stroke-linecap="round"/><path d="M11 22h18l3 12H8Z" fill="#c9452f"/><circle cx="20" cy="14" r="8" fill="#f1cf82"/><path d="M8 9h24L26 7 24 0h-8l-2 7Z" fill="#7a4a1f"/><circle cx="17" cy="14" r="1.500" fill="#3a1d17"/><circle cx="23" cy="14" r="1.500" fill="#3a1d17"/><path d="M16 18h8" stroke="#3a1d17" stroke-width="1.500"/>`,'Joker : se pose sur tout, sauf en dernière carte. Tu choisis le légume.'],
+taupe:['Taupe',`<path d="M2 38q4-12 18-12t18 12Z" fill="#7a4a30"/><path d="M8 33Q7 10 20 10t12 23Z" fill="#4a4358"/><ellipse cx="20" cy="21" rx="5" ry="4" fill="#f29cab"/><path d="M12 16h5M23 16h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M7 34l3-6 3 6 3-5M33 34l-3-6-3 6-3-5" stroke="#f29cab" stroke-width="3" fill="none" stroke-linecap="round"/>`,'Joker : se pose sur tout, sauf en dernière carte. Une de tes cartes, au hasard, file chez l’adversaire qui en a le moins.']};
 const WILD={epou:1,taupe:1};
 const name=c=>c.s?SP[c.s][0]+(c.v<0?'':' '+VEG[c.v][0].toLowerCase()):VEG[c.v][0]+' '+c.n;
+const DE=['de betterave','de carotte','de petit pois','d’aubergine'],LES=['de la betterave','de la carotte','des petits pois','de l’aubergine'];
+const art=c=>c.s?({limace:'une limace ',vent:'une girouette ',pluie:'une averse ',epou:'un épouvantail',taupe:'une taupe'})[c.s]+(c.v<0?'':DE[c.v]):`un ${c.n} ${DE[c.v]}`;
+const any=a=>a[Math.floor(Math.random()*a.length)];
+// Répliques des animaux, selon leur caractère.
+const SAY={
+Basile:{num:['Hop là !','Miam, à la suivante.','J’en ai plein le terrier !','Facile.'],serie:['Tournée générale !','Quand il y en a pour un, il y en a pour deux.'],limace:['Doucement, l’escargot !','Prends donc une petite pause.'],vent:['Demi-tour, les amis !','Et on tourne !'],pluie:['Sors ton parapluie !','Oups, j’ai arrosé.'],epou:['J’ai une petite faim…','Le chef passe commande !'],taupe:['Cadeau de la maison !','Creuse, ma belle !'],bain:['Mes oreilles sont trempées !','Ah non, pas mon pelage !'],pioche:['Voyons ce qui pousse…','Rien à grignoter…'],comp:['Celle-là était pourrie.','Allez, au tas !'],last:['Je sens déjà le dessert…','Mes moustaches frétillent !'],win:['Et voilà, tout croqué !','Qui veut sa revanche ?']},
+Odette:{num:['Avec élégance, je vous prie.','Voilà qui est fait.','Prenez-en de la graine.','Cot, cot.'],serie:['Toute la couvée d’un coup !','On ne compte pas quand on aime.'],limace:['Patientez, mon petit.','Une limace ? Quelle horreur. Tenez.'],vent:['Le vent tourne, très cher.','Changement de programme !'],pluie:['Un brin de toilette ?','Il fallait prévoir un imperméable.'],epou:['Ce sera selon mes goûts.','C’est moi qui décide, merci.'],taupe:['Je vous confie ceci.','Oh, quelle maladresse…'],bain:['Mon brushing !','C’est un scandale !'],pioche:['Rien à la hauteur de mon rang.','Je picore, je picore…'],comp:['Débarrassez-moi de ça.','Un peu de ménage.'],last:['Je crois que je vais pondre une victoire.','Préparez les applaudissements.'],win:['Naturellement.','Le poulailler est fier de moi !']},
+Hector:{num:['Mouais. Tiens.','Et qu’on n’en parle plus.','Pfff, bon…','Ça pique, hein ?'],serie:['Tout ça, dehors.','Bon débarras, et en paquet.'],limace:['Moi, je les mange, d’habitude.','Reste assis, toi.'],vent:['J’ai le tournis…','Allez, dans l’autre sens.'],pluie:['Chacun son tour d’être mouillé.','Il pleut, il mouille…'],epou:['Même pas peur.','On va faire à ma façon.'],taupe:['Reprends donc ça.','C’est la taupe, pas moi.'],bain:['Il ne manquait plus que ça.','Toujours sur moi que ça tombe.'],pioche:['Évidemment, rien.','Grmbl.'],comp:['Aux vers de terre !','Ça ne servait à rien.'],last:['J’ai presque envie de sourire.','Encore une et je retourne dormir.'],win:['Voilà. Je peux hiberner ?','Hé. Pas mal, le vieux.']}};
+const quip=(p,k,odds=.65)=>isBot(p)&&SAY[who(p)]&&Math.random()<odds?`« ${any(SAY[who(p)][k])} » `:'';
+const act3=(p,tu,il)=>you(p)?`Tu ${tu}`:`${who(p)} ${il}`;
 const face=(c,w)=>{const col=c.v<0?'#3a1d17':VEG[c.v][1],t=c.s?'':c.n;
 return `<svg viewBox="0 0 62 88" ${w?`width="${w}"`:''} aria-hidden="true"><rect width="62" height="88" rx="8" fill="${col}"/><path d="M4 28Q31 20 58 28V78a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z" fill="#fff6dc"/>${c.s
 ?`<text x="31" y="17" text-anchor="middle" fill="#fff6dc" font-family="Lilita One,sans-serif" font-size="${c.s=='epou'?10.5:12}">${SP[c.s][0]}</text><g transform="translate(11 33)">${SP[c.s][1]}</g>${c.v<0?'':`<g transform="translate(41 65) scale(.42)">${ART[c.v]}</g>`}`
@@ -130,10 +142,10 @@ function deal(n,score,start,names,pids){
  const d=mix(CARDS.slice());const hands=Array.from({length:n},()=>d.splice(0,7));
  const top=d.splice(d.findIndex(c=>!c.s),1)[0];
  S={q:Date.now(),names,pids,n,score,start,hands,deck:d,pile:[top],veg:top.v,turn:start,dir:1,rain:0,drew:null,comp:Array(n).fill(1),msg:'',end:null};
- S.msg=you(start)?'À toi de commencer !':`${who(start)} commence.`;
+ S.msg=you(start)?'À toi d’ouvrir le bal !':`${who(start)} ouvre le bal.`;
  sel=[];
 }
-const ok=c=>{const t=S.pile.at(-1);if(S.rain)return c.s=='pluie';return !!WILD[c.s]||c.v==S.veg||(c.s?c.s==t.s:c.n==t.n)};
+const ok=c=>{const t=S.pile.at(-1);if(S.rain)return c.s=='pluie';if(WILD[c.s])return S.hands[S.turn].length>1;return c.v==S.veg||(c.s?c.s==t.s:c.n==t.n)};
 const next=(k=1)=>((S.turn+S.dir*k)%S.n+S.n)%S.n;
 function draw(p,k){const got=[];while(k--){if(!S.deck.length){const t=S.pile.pop();S.deck=mix(S.pile);S.pile=[t]}if(!S.deck.length)break;const c=S.deck.pop();S.hands[p].push(c);got.push(c)}return got}
 function pass(k=1){S.turn=next(k);S.drew=null;sel=[]}
@@ -141,25 +153,31 @@ function play(p,cs,veg){
  const h=S.hands[p],me=you(p);
  for(const c of cs){h.splice(h.findIndex(x=>x.id==c.id),1);S.pile.push(c)}
  const c=cs.at(-1);S.veg=c.v>=0?c.v:veg??S.veg;
- let m=`${who(p)} ${me?'poses':'pose'} ${cs.length>1?`une série de ${cs.length} cartes « ${c.n} »`:name(c)}.`,k=1;
  if(!h.length)return finish(p);
- if(c.s=='limace'){m+=` ${you(next())?'Tu passes':who(next())+' passe'} son tour.`.replace('Tu passes son','Tu passes ton');k=2}
- if(c.s=='vent'){if(S.n==2){k=2;m+=me?' Tu rejoues.':' Et rejoue.'}else{S.dir*=-1;m+=' Le sens change.'}}
- if(c.s=='pluie'){S.rain+=2;m+=` ${S.rain} cartes menacent ${you(next())?'ta main':who(next())} !`}
- if(c.s=='epou')m+=` Légume : ${VEG[S.veg][0].toLowerCase()}.`;
- if(c.s=='taupe'){let t=-1;for(let i=0;i<S.n;i++)if(i!=p&&(t<0||S.hands[i].length<S.hands[t].length))t=i;
-  S.hands[t].push(h.splice(rnd(h.length),1)[0]);m+=` Une carte file chez ${you(t)?'toi':who(t)}.`;if(!h.length)return finish(p)}
- if(h.length==1)m+=me?' Plus qu’une carte !':` Attention, plus qu’une carte pour ${who(p)} !`;
+ const b=next(),kind=c.s||(cs.length>1?'serie':'num'),verb=any([['poses','pose'],['glisses','glisse'],['sors','sort']]);
+ let m='',k=1;
+ if(kind=='num')m=act3(p,verb[0],verb[1])+` ${art(c)}.`;
+ if(kind=='serie')m=act3(p,'poses','pose')+` ${cs.length} cartes d’un coup : que des ${c.n} !`;
+ if(kind=='limace'){k=2;m=act3(p,'lâches','lâche')+` une limace : ${you(b)?'tu passes ton tour':who(b)+' passe son tour'}.`}
+ if(kind=='vent'){if(S.n==2){k=2;m=act3(p,'fais tourner la girouette et tu rejoues.','fait tourner la girouette et rejoue.')}else{S.dir*=-1;m=act3(p,'fais','fait')+' tourner la girouette : on repart dans l’autre sens.'}}
+ if(kind=='pluie'){S.rain+=2;m=act3(p,'déclenches','déclenche')+` une averse : ${S.rain} cartes pour ${you(b)?'toi':who(b)} !`}
+ if(kind=='epou')m=act3(p,'plantes','plante')+` un épouvantail et ${me?'tu réclames':'réclame'} ${LES[S.veg]}.`;
+ if(kind=='taupe'){
+  if(h.length>1){let t=-1;for(let i=0;i<S.n;i++)if(i!=p&&(t<0||S.hands[i].length<S.hands[t].length))t=i;
+   S.hands[t].push(h.splice(rnd(h.length),1)[0]);m=act3(p,'envoies','envoie')+` la taupe déposer une carte chez ${you(t)?'toi':who(t)}.`}
+  else m=act3(p,'envoies','envoie')+' la taupe, qui refuse de toucher à une dernière carte.'}
+ if(h.length==1)m=quip(p,'last',1)+m+(me?' Plus qu’une carte !':' Attention, plus qu’une carte en main !');
+ else m=quip(p,kind)+m;
  S.msg=m;pass(k);
 }
-function finish(p){const pts=S.hands.reduce((a,h)=>a+h.length,0);S.score[p]+=pts;S.end={p,pts};S.msg=`${who(p)} ${you(p)?'remportes':'remporte'} la manche.`}
+function finish(p){const pts=S.hands.reduce((a,h)=>a+h.length,0);S.score[p]+=pts;S.end={p,pts};S.msg=quip(p,'win',1)+act3(p,'vides ta main et tu remportes','vide sa main et remporte')+' la manche !'}
 function take(p){
- if(S.rain){const k=S.rain;S.rain=0;draw(p,k);S.msg=`${who(p)} ${you(p)?'prends':'prend'} l’averse : ${k} cartes de plus.`;return pass()}
+ if(S.rain){const k=S.rain;S.rain=0;draw(p,k);S.msg=quip(p,'bain')+act3(p,'te prends','se prend')+` l’averse : ${k} cartes de plus.`;return pass()}
  const c=draw(p,1)[0];
- if(c&&ok(c)){S.drew=c.id;S.msg=!you(p)?`${who(p)} pioche.`:`Tu pioches ${name(c)} : tu peux la poser.`}
- else{S.msg=!you(p)?`${who(p)} pioche et passe.`:`Tu pioches ${c?name(c):'dans le vide'}. Rien à poser, tour suivant.`;pass()}
+ if(c&&ok(c)){S.drew=c.id;S.msg=you(p)?`Tu pioches ${art(c)}. Tu peux jouer cette carte ou la garder.`:`${who(p)} pioche une carte…`}
+ else{S.msg=quip(p,'pioche')+(you(p)?`Tu pioches ${c?art(c):'dans le vide'}, mais ça ne va pas ici. Tour suivant.`:`${who(p)} pioche et passe son tour.`);pass()}
 }
-function compost(p,c){const h=S.hands[p];h.splice(h.findIndex(x=>x.id==c.id),1);S.deck.unshift(c);S.comp[p]=0;S.msg=`${who(p)} ${you(p)?'compostes':'composte'} une carte.`;pass()}
+function compost(p,c){const h=S.hands[p];h.splice(h.findIndex(x=>x.id==c.id),1);S.deck.unshift(c);S.comp[p]=0;S.msg=quip(p,'comp')+act3(p,'jettes','jette')+' une carte au compost.';pass()}
 function bot(p){
  const h=S.hands[p];let can=h.filter(ok);if(S.drew!=null)can=can.filter(c=>c.id==S.drew);
  const cnt=v=>h.filter(c=>c.v==v).length;
@@ -185,7 +203,7 @@ function apply(p,a){
   play(p,cs,[0,1,2,3].includes(a.v)&&cs[0].s=='epou'?a.v:undefined);
  }else if(a.t=='take'){if(S.drew!=null)return false;take(p)}
  else if(a.t=='comp'){if(cs.length!=1||!S.comp[p]||S.rain||h.length<2||S.drew!=null)return false;compost(p,cs[0])}
- else if(a.t=='pass'){if(S.drew==null)return false;S.msg=you(p)?'Tu gardes ta carte.':`${who(p)} garde sa carte.`;pass()}
+ else if(a.t=='pass'){if(S.drew==null)return false;S.msg=act3(p,'gardes ta carte.','préfère garder sa carte.');pass()}
  else return false;
  S.q++;return true;
 }
@@ -312,9 +330,11 @@ function render(){
  const h=S.hands[ME],mine=S.turn==ME&&!S.end&&!sent&&!lost;
  $('foes').innerHTML=Array.from({length:S.n-1},(_,j)=>(ME+j+1)%S.n).map(i=>{const k=S.hands[i].length;return `<div class="foe ${S.turn==i&&!S.end?'on':''} ${k<3?'low':''}"><svg viewBox="0 0 80 78" aria-hidden="true">${FOES[!S.names?i-1:S.pids?.[i]?3-i:Math.max(0,FOES.findIndex(f=>f[0]==S.names[i]))][1]}</svg><b>${esc(who(i))} · ${S.score[i]} pts</b><span>${k} carte${k>1?'s':''}${S.names&&(mode=='host'?!here(i):S.away?.[i])?' · absent':''}</span></div>`}).join('');
  $('deck').innerHTML=BACK+(S.rain?`Prendre ${S.rain}`:'Piocher');$('deck').disabled=!mine||S.drew!=null;
+ const stuck=mine&&S.drew==null&&!h.some(ok);$('deck').classList.toggle('hint',stuck);
  $('pile').innerHTML=face(S.pile.at(-1),76);
  $('now').innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${ART[S.veg]}</svg>${VEG[S.veg][0]}${S.n>2?`<br>Sens ${S.dir>0?'→':'←'}`:''}`;
- $('msg').textContent=lost?'L’hôte est déconnecté. La partie reprend dès son retour.':S.names&&mine?(S.drew!=null?`Tu as pioché ${name(h.find(c=>c.id==S.drew))} : pose-la ou passe.`:S.msg+' À toi !'):S.msg;
+ const help=!stuck?'':S.rain?` Pas d’averse pour répondre : touche la pioche et prends ${S.rain} cartes.`:h.length==1&&WILD[h[0].s]?' On ne finit pas sur un joker : touche la pioche.':' Rien à poser : touche la pioche'+(S.comp[ME]&&h.length>1?' ou composte une carte.':'.');
+ $('msg').textContent=lost?'L’hôte est déconnecté. La partie reprend dès son retour.':mine&&S.names&&S.drew!=null?`Tu as pioché ${art(h.find(c=>c.id==S.drew))}. Tu peux jouer cette carte ou la garder.`:S.msg+(help||(S.names&&mine?' À toi !':''));
  const cs=sel.map(i=>h.find(c=>c.id==i)),a=[];
  if(mine){
   if(cs.length&&ok(cs[0]))a.push(['Poser'+(cs.length>1?` les ${cs.length}`:''),'main',()=>go(cs)]);
