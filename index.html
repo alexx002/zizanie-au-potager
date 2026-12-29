@@ -57,6 +57,8 @@ header button{padding:6px 12px;font-size:15px}
 <div class="spot" id="now"></div></div>
 <style>
 #msg{margin:0 16px;padding:7px 14px;background:var(--paper);border-radius:14px;text-align:center;font-weight:800;min-height:46px;display:grid;place-items:center;line-height:1.25}
+#msg{cursor:pointer}#msg p{margin:0}#rest{opacity:0}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #acts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:9px 12px 4px;min-height:58px}
 #hand{position:relative;margin:12px 16px 4px}
 .card{position:absolute;padding:0;min-height:0;background:none;box-shadow:none;border-radius:9px;transition:transform .15s}
@@ -66,7 +68,7 @@ header button{padding:6px 12px;font-size:15px}
 .card.sel svg{outline:4px solid var(--sun);border-radius:9px}
 #me{color:var(--paper);text-align:center;margin:0;padding:2px 16px max(10px,env(safe-area-inset-bottom));font-size:14px}
 </style>
-<div id="msg" role="status"></div><div id="acts"></div><div id="hand"></div><p id="me"></p>
+<div id="msg" aria-hidden="true"><p><span id="seen"></span><span id="rest"></span></p></div><div id="live" role="status"></div><div id="acts"></div><div id="hand"></div><p id="me"></p>
 </div>
 <style>
 .veil{position:fixed;inset:0;background:#2a120dcc;display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}
@@ -124,7 +126,7 @@ const FOES=[['Basile',`<path d="M26 38Q14 2 26 3t12 32M54 38Q68 4 56 3T42 35" fi
 ['Rosalie',`<circle cx="24" cy="24" r="13" fill="#5c9a3c"/><circle cx="56" cy="24" r="13" fill="#5c9a3c"/><ellipse cx="40" cy="48" rx="30" ry="24" fill="#6fb04a"/><ellipse cx="40" cy="60" rx="20" ry="10" fill="#e4efb0"/><circle cx="24" cy="23" r="8" fill="#fff"/><circle cx="56" cy="23" r="8" fill="#fff"/>${eye(25,24)}${eye(55,24)}<path d="M22 48q18 15 36 0" stroke="#2a120d" stroke-width="2.500" fill="none" stroke-linecap="round"/>`]];
 const goal=n=>[0,0,10,20,30][n],KEY='zizanie-potager-1';
 const HKEY=KEY+'-hote',PKEY=KEY+'-joueur',MAX=4;
-let S=null,sel=[],timer=0,view='',mode='solo',ME=0,room=null,sent=false,bots=0,pres='',lost=false;
+let S=null,sel=[],timer=0,hurry=null,view='',mode='solo',ME=0,room=null,sent=false,bots=0,pres='',lost=false;
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const P=get(PKEY)||{};P.pid||=Math.random().toString(36).slice(2,12);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -216,11 +218,11 @@ function act(a){
 }
 const here=i=>i==0||!S.pids?.[i]||mates().some(p=>p.presence.pid===S.pids[i]);
 function step(){
- render();save();cast();clearTimeout(timer);
- if(S.end)return void(timer=setTimeout(showEnd,700));
+ render();save();cast();clearTimeout(timer);hurry=null;
+ if(S.end){hurry=showEnd;return void(timer=setTimeout(showEnd,pace(said)))}
  if(mode=='guest'||(mode=='solo'&&view))return;
  const b=isBot(S.turn);
- if(b||(mode=='host'&&!here(S.turn)))timer=setTimeout(()=>{bot(S.turn);S.q++;step()},!b?12000:S.drew!=null?900:1500);
+ if(b||(mode=='host'&&!here(S.turn))){const go=()=>{hurry=null;bot(S.turn);S.q++;step()};if(b)hurry=go;timer=setTimeout(go,b?pace(said):12000)}
 }
 /* ---- En ligne : l'hôte tient la partie, chacun publie son état dans la salle ---- */
 const peers=()=>room?room.peers().filter(p=>p.kind=='viewer'&&p.presence&&typeof p.presence.pid=='string'):[];
@@ -329,6 +331,17 @@ function tap(id){
  if(ok(c)&&!twins)return go([c]);
  sel=[id];render();
 }
+// Texte progressif : une lettre toutes les 30 ms, puis un temps de lecture avant le coup suivant.
+const LETTER=30,calm=matchMedia('(prefers-reduced-motion:reduce)');
+const pace=t=>(calm.matches?0:t.length*LETTER)+1000+t.length*18;
+let said='',t0=0,raf=0;
+function type(){
+ const n=calm.matches?said.length:Math.min(said.length,Math.floor((performance.now()-t0)/LETTER));
+ $('seen').textContent=said.slice(0,n);$('rest').textContent=said.slice(n);
+ if(n<said.length)raf=requestAnimationFrame(type);
+}
+function speak(t){if(t===said)return;said=t;$('live').textContent=t;t0=performance.now();cancelAnimationFrame(raf);type()}
+function skip(){t0=-1e9;cancelAnimationFrame(raf);type();if(hurry){clearTimeout(timer);timer=setTimeout(hurry,350)}}
 function render(){
  const h=S.hands[ME],mine=S.turn==ME&&!S.end&&!sent&&!lost;
  $('foes').innerHTML=Array.from({length:S.n-1},(_,j)=>(ME+j+1)%S.n).map(i=>{const k=S.hands[i].length;return `<div class="foe ${S.turn==i&&!S.end?'on':''} ${k<3?'low':''}"><svg viewBox="0 0 80 78" aria-hidden="true">${FOES[!S.names?i-1:S.pids?.[i]?3-i:Math.max(0,FOES.findIndex(f=>f[0]==S.names[i]))][1]}</svg><b>${esc(who(i))} · ${pts$(S.score[i])}</b><span>${k} carte${k>1?'s':''}${S.names&&(mode=='host'?!here(i):S.away?.[i])?' · absent':''}</span></div>`}).join('');
@@ -337,7 +350,7 @@ function render(){
  $('pile').innerHTML=face(S.pile.at(-1),76);
  $('now').innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true">${ART[S.veg]}</svg>${VEG[S.veg][0]}${S.n>2?`<br>Sens ${S.dir>0?'→':'←'}`:''}`;
  const help=!stuck?'':S.rain?` Pas d’averse pour répondre : touche la pioche et prends ${S.rain} cartes.`:h.length==1&&WILD[h[0].s]?' On ne finit pas sur un joker : touche la pioche.':' Rien à poser : touche la pioche'+(S.comp[ME]&&h.length>1?' ou composte une carte.':'.');
- $('msg').textContent=lost?'L’hôte est déconnecté. La partie reprend dès son retour.':mine&&S.drew!=null?`Tu as pioché ${art(h.find(c=>c.id==S.drew))}. Tu peux jouer cette carte ou la garder.`:(m=>m+(help||(S.names&&mine&&!m.startsWith('À toi')?' À toi !':'')))(tell(S.msg));
+ speak(lost?'L’hôte est déconnecté. La partie reprend dès son retour.':mine&&S.drew!=null?`Tu as pioché ${art(h.find(c=>c.id==S.drew))}. Tu peux jouer cette carte ou la garder.`:(m=>m+(help||(S.names&&mine&&!m.startsWith('À toi')?' À toi !':'')))(tell(S.msg)));
  const cs=sel.map(i=>h.find(c=>c.id==i)),a=[];
  if(mine){
   if(cs.length&&ok(cs[0]))a.push(['Poser'+(cs.length>1?` les ${cs.length}`:''),'main',()=>go(cs)]);
@@ -352,21 +365,21 @@ function render(){
   return `<button class="card ${on?'':'no'} ${sel.includes(c.id)?'sel':''}" data-c="${c.id}" aria-label="${name(c)}" aria-pressed="${sel.includes(c.id)}" style="left:${x}px;top:${r*dy}px;width:${w}px">${face(c)}</button>`}).join('');
  $('me').textContent=`${S.names?S.names[ME]:'Toi'} · ${pts$(S.score[ME])} · ${mine?(S.comp[ME]?'compost disponible':'compost utilisé'):'patiente…'}`;
 }
-function open(v,html){view=v;if(mode=='solo')clearTimeout(timer);$('box').innerHTML=html;$('veil').hidden=false;if(v!='wait'&&v!='lobby')$('box').querySelector('button')?.focus({preventScroll:true})}
+function open(v,html){view=v;if(mode=='solo'){clearTimeout(timer);hurry=null}$('box').innerHTML=html;$('veil').hidden=false;if(v!='wait'&&v!='lobby')$('box').querySelector('button')?.focus({preventScroll:true})}
 function shut(){view='';$('veil').hidden=true}
-function rules(){open('rules',`<h2>Règles</h2><p>Vide ta main en premier. Pose une carte du même légume ou de la même valeur que le tas, sinon pioche.</p><p><b>Série :</b> pose d’un coup toutes tes cartes du même chiffre. La dernière choisie donne le légume.</p><p><b>Compost :</b> une fois par manche, touche une carte puis « Composter » pour t’en débarrasser. Cela prend ton tour.</p>${Object.keys(SP).map((s,i)=>`<div class="rule">${face({s,v:WILD[s]?-1:i})}<span><b>${SP[s][0]}.</b> ${SP[s][2]}</span></div>`).join('')}<p>Le gagnant marque un point par carte restée chez les autres. Pour gagner la partie : 10 points à deux, 20 à trois, 30 à quatre.</p><div class="row"><button class="main" id="k">Jouer</button></div>`);
+function rules(){open('rules',`<h2>Règles</h2><p>Vide ta main en premier. Pose une carte du même légume ou de la même valeur que le tas, sinon pioche.</p><p><b>Série :</b> pose d’un coup toutes tes cartes du même chiffre. La dernière choisie donne le légume.</p><p><b>Compost :</b> une fois par manche, touche une carte puis « Composter » pour t’en débarrasser. Cela prend ton tour.</p>${Object.keys(SP).map((s,i)=>`<div class="rule">${face({s,v:WILD[s]?-1:i})}<span><b>${SP[s][0]}.</b> ${SP[s][2]}</span></div>`).join('')}<p>Le gagnant marque un point par carte restée chez les autres. Pour gagner la partie : 10 points à deux, 20 à trois, 30 à quatre.</p><p>Texte trop lent ? Touche-le pour l’afficher d’un coup.</p><div class="row"><button class="main" id="k">Jouer</button></div>`);
  $('box').parentNode.scrollTop=0;$('k').onclick=home}
 function home(){if(!S)return mode=='host'?lobby():onRoom();shut();mode=='solo'||S.end?step():render()}
 function menu(){
  if(mode!='solo'){open('menu',`<h2>Table en ligne</h2><p>${mode=='host'?'Si tu fermes la table, la partie s’arrête pour tout le monde.':'Si tu quittes, l’ordinateur joue à ta place.'}</p><div class="row"><button class="main" id="q">${mode=='host'?'Fermer la table':'Quitter'}</button><button id="k">Continuer à jouer</button></div>`);$('q').onclick=leave;$('k').onclick=home;return}
  open('menu',`<h2>Nouvelle partie</h2><div class="row"><button class="main" id="net">Jouer en ligne</button></div><p></p><p>Ou en solo, contre combien d’animaux ?</p><div class="row">${[1,2,3].map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div><p></p><div class="row"><button id="k">Annuler</button></div>`);
  $('box').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=+b.dataset.n+1;shut();deal(n,Array(n).fill(0),0);step()});$('net').onclick=()=>online();$('k').onclick=home}
-function showEnd(){if(!S?.end)return;const{p,pts}=S.end,win=S.score[p]>=goal(S.n);
+function showEnd(){hurry=null;if(!S?.end)return;const{p,pts}=S.end,win=S.score[p]>=goal(S.n);
  open('end',`<h2>${win?(p!=ME?`${esc(who(p))} gagne la partie`:'Tu gagnes la partie !'):(p!=ME?`Manche pour ${esc(who(p))}`:'Manche gagnée !')}</h2><p>+${pts} point${pts>1?'s':''}. Objectif : ${goal(S.n)}.</p><p>${S.score.map((s,i)=>`${esc(who(i))} : ${s}`).join(' · ')}</p>${mode=='guest'?'<p>L’hôte lance la suite.</p>':`<div class="row"><button class="main" id="k">${win?'Rejouer':'Manche suivante'}</button></div>`}`);if(mode=='guest')return;
  $('k').onclick=()=>{shut();deal(S.n,win?Array(S.n).fill(0):S.score,(S.start+1)%S.n,S.names,S.pids);step()}}
 $('hand').onclick=e=>{const b=e.target.closest('[data-c]');if(b)tap(+b.dataset.c)};
 $('deck').onclick=()=>{if(S.turn==ME&&!S.end&&S.drew==null&&!sent&&!lost){sel=[];act({t:'take'})}};
-$('bRules').onclick=rules;$('bNew').onclick=menu;
+$('msg').onclick=skip;$('bRules').onclick=rules;$('bNew').onclick=menu;
 const ro=new ResizeObserver(()=>S&&render());ro.observe($('app'));
 const asked=clean(location.hash.slice(1));
 if(asked.length==5&&P.role&&P.tb!=asked)P.role=P.tb=null;
